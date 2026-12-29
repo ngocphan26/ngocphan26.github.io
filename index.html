@@ -157,6 +157,37 @@
 				border-radius: 8px;
 				margin: 16px 0;
 			}
+
+			/* ── Stars at dusk ── */
+			#stars {
+				position: fixed;
+				top: 0;
+				left: 0;
+				width: 100%;
+				height: 100vh;
+				z-index: 2;
+				pointer-events: none;
+				opacity: 0;
+				transition: opacity 2s ease;
+			}
+			#stars.ready { opacity: 1; }
+			body.is-article-visible #stars { opacity: 0; transition-duration: 0.4s; }
+			#stars-toggle {
+				height: auto;
+				line-height: 1;
+				padding: 8px 14px;
+				border: none;
+				box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35);
+				border-radius: 20px;
+				background: transparent;
+				color: rgba(255,255,255,0.85) !important;
+				font-size: 0.7rem;
+				letter-spacing: 0.06rem;
+				text-transform: none;
+				cursor: pointer;
+			}
+			#stars-toggle:hover { background: rgba(255,255,255,0.12); }
+			#stars-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 		</style>
 	</head>
 	<body class="is-preload">
@@ -617,10 +648,13 @@
 
 			</div>
 
-			<footer id="footer"></footer>
+			<footer id="footer">
+				<button type="button" id="stars-toggle" aria-label="Pause background animation">Pause</button>
+			</footer>
 		</div>
 
 		<div id="bg"></div>
+		<canvas id="stars" aria-hidden="true"></canvas>
 		<script src="assets/js/jquery.min.js"></script>
 		<script src="assets/js/browser.min.js"></script>
 		<script src="assets/js/breakpoints.min.js"></script>
@@ -644,16 +678,219 @@
 			}
 		</script>
 		<script>
-	/* Hide the browser's link preview when the mouse is over the menu */
-	document.querySelectorAll('#header nav a').forEach(function (link) {
-		var target = link.getAttribute('href');
-		link.style.cursor = 'pointer';
-		link.addEventListener('mouseenter', function () { link.removeAttribute('href'); });
-		link.addEventListener('mouseleave', function () { link.setAttribute('href', target); });
-		link.addEventListener('click', function () {
-			if (!link.hasAttribute('href')) location.hash = target;
-		});
-	});
-</script>
+			/* Stars at dusk: twinkling stars in the sky of the background photo, no libraries. */
+			(function () {
+				var AMOUNT = 1;           // 0.5 = half as many stars, 2 = double
+				var BRIGHTNESS = 0.9;     // 0 = invisible, 1 = brightest
+				var SHOOTING_EVERY = 15;  // seconds between shooting stars, 0 = none
+
+				var canvas = document.getElementById('stars');
+				var toggle = document.getElementById('stars-toggle');
+				var ctx = canvas.getContext('2d');
+				var TAU = Math.PI * 2;
+				var w, h, stars = [], skyline = null, photo = null, photoScale = 1.125;
+				var clock = 0, last = 0, frame = 0, playing = false;
+				var meteor = null, nextMeteor = 4;
+
+				function rand(a, b) { return a + Math.random() * (b - a); }
+
+				// soft round glow, drawn once and reused
+				var glow = document.createElement('canvas');
+				glow.width = glow.height = 64;
+				(function () {
+					var g = glow.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+					r.addColorStop(0, 'rgba(255,250,240,0.9)');
+					r.addColorStop(0.2, 'rgba(255,245,230,0.3)');
+					r.addColorStop(1, 'rgba(255,245,230,0)');
+					g.fillStyle = r;
+					g.fillRect(0, 0, 64, 64);
+				})();
+
+				/* Find where the sky ends: go down each column of the photo until it turns dark */
+				function findSkyline() {
+					skyline = null;
+					if (!photo) return;
+					var cols = Math.ceil(w / 4), rows = Math.ceil(h / 4);
+					var c = document.createElement('canvas');
+					c.width = cols; c.height = rows;
+					var g = c.getContext('2d', { willReadFrequently: true });
+					// same crop as the theme: cover, centered, slightly enlarged
+					var s = Math.max(cols / photo.width, rows / photo.height) * photoScale;
+					g.drawImage(photo, (cols - photo.width * s) / 2, (rows - photo.height * s) / 2, photo.width * s, photo.height * s);
+					var data;
+					try { data = g.getImageData(0, 0, cols, rows).data; } catch (e) { return; }
+					var ends = [];
+					for (var x = 0; x < cols; x++) {
+						var sky = 0, dark = 0, end = rows;
+						for (var y = 0; y < rows; y++) {
+							var i = (y * cols + x) * 4;
+							var lum = data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+							if (y === 0) sky = lum;
+							if (lum < sky * 0.72) {
+								if (++dark === 2) { end = y - 1; break; }
+							} else {
+								dark = 0;
+								sky += (lum - sky) * 0.08;
+							}
+						}
+						ends.push(end * 4);
+					}
+					skyline = ends;
+				}
+				function skyEnd(x) {
+					if (!skyline) return h * 0.38;    // photo not readable: use the top only
+					var i = Math.round(x / 4), low = h;
+					for (var k = i - 2; k <= i + 2; k++) {
+						if (skyline[k] !== undefined) low = Math.min(low, skyline[k]);
+					}
+					return low - 8;
+				}
+
+				function textAreas() {
+					var list = [];
+					document.querySelectorAll('#header .logo, #header h1, #header p, #header nav').forEach(function (el) {
+						var r = el.getBoundingClientRect();
+						list.push([r.left - 14, r.top - 10, r.right + 14, r.bottom + 10]);
+					});
+					return list;
+				}
+
+				function build() {
+					var areas = textAreas(), tries = Math.round(w * h / 4200 * AMOUNT);
+					stars = [];
+					for (var i = 0; i < tries; i++) {
+						var x = rand(0, w), y = Math.pow(Math.random(), 1.25) * h, end = skyEnd(x);
+						if (y > end) continue;
+						if (areas.some(function (a) { return x > a[0] && x < a[2] && y > a[1] && y < a[3]; })) continue;
+						var bright = Math.random() < 0.13;
+						stars.push({
+							x: x, y: y,
+							size: bright ? rand(1.2, 1.7) : rand(0.5, 1.1),
+							bright: bright,
+							level: (bright ? rand(0.8, 1) : rand(0.4, 0.8)) * (1 - 0.5 * y / h),
+							speed: TAU / rand(4, 9),
+							phase: rand(0, TAU)
+						});
+					}
+				}
+
+				function resize() {
+					var dpr = Math.min(window.devicePixelRatio || 1, 2);
+					w = window.innerWidth;
+					h = window.innerHeight;
+					canvas.width = w * dpr;
+					canvas.height = h * dpr;
+					ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+					meteor = null;
+					findSkyline();
+					build();
+					draw();
+				}
+
+				function launchMeteor() {
+					// starts high on the left or right, away from the name
+					var left = Math.random() < 0.5;
+					meteor = {
+						x: left ? rand(0.04, 0.2) * w : rand(0.8, 0.96) * w,
+						y: rand(0.04, 0.14) * h,
+						dir: left ? 1 : -1,
+						age: 0
+					};
+				}
+				function drawMeteor() {
+					var t = meteor.age / 1.1, travel = Math.min(w * 0.22, 320);
+					var ease = 1 - (1 - t) * (1 - t);
+					var x = meteor.x + meteor.dir * travel * ease, y = meteor.y + travel * 0.42 * ease;
+					if (t >= 1 || y > skyEnd(x)) { meteor = null; return; }
+					var tail = 110 * Math.sin(t * Math.PI);
+					var tx = x - meteor.dir * tail * 0.92, ty = y - tail * 0.39;
+					var line = ctx.createLinearGradient(x, y, tx, ty);
+					line.addColorStop(0, 'rgba(255,255,255,0.95)');
+					line.addColorStop(1, 'rgba(255,255,255,0)');
+					ctx.globalAlpha = Math.sin(t * Math.PI) * BRIGHTNESS;
+					ctx.strokeStyle = line;
+					ctx.lineWidth = 1.6;
+					ctx.lineCap = 'round';
+					ctx.beginPath();
+					ctx.moveTo(x, y);
+					ctx.lineTo(tx, ty);
+					ctx.stroke();
+					ctx.drawImage(glow, x - 7, y - 7, 14, 14);
+				}
+
+				function draw() {
+					ctx.clearRect(0, 0, w, h);
+					ctx.fillStyle = '#fffaf0';
+					for (var i = 0; i < stars.length; i++) {
+						var s = stars[i];
+						var a = s.level * (0.65 + 0.35 * Math.sin(clock * s.speed + s.phase)) * BRIGHTNESS;
+						ctx.globalAlpha = a;
+						if (s.bright) ctx.drawImage(glow, s.x - s.size * 5, s.y - s.size * 5, s.size * 10, s.size * 10);
+						ctx.beginPath();
+						ctx.arc(s.x, s.y, s.size, 0, TAU);
+						ctx.fill();
+					}
+					if (meteor) drawMeteor();
+					ctx.globalAlpha = 1;
+				}
+
+				function tick(now) {
+					frame = requestAnimationFrame(tick);
+					var dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
+					last = now;
+					if (document.body.classList.contains('is-article-visible')) return;
+					clock += dt;
+					if (meteor) meteor.age += dt;
+					else if (SHOOTING_EVERY && clock > nextMeteor) {
+						launchMeteor();
+						nextMeteor = clock + SHOOTING_EVERY * rand(0.8, 1.2);
+					}
+					draw();
+				}
+				function setPlaying(on) {
+					playing = on;
+					toggle.textContent = on ? 'Pause' : 'Play';
+					toggle.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' background animation');
+					cancelAnimationFrame(frame);
+					if (on) { last = performance.now(); frame = requestAnimationFrame(tick); }
+				}
+
+				function start() {
+					resize();
+					canvas.classList.add('ready');
+				}
+				function loadPhoto() {
+					var style = getComputedStyle(document.getElementById('bg'), ':after');
+					var url = /url\(["']?([^"')]+)["']?\)/.exec(style.backgroundImage);
+					var scale = /matrix\(([\d.]+)/.exec(style.transform);
+					if (scale && !document.body.classList.contains('is-article-visible')) photoScale = parseFloat(scale[1]);
+					if (!url) { start(); return; }
+					var img = new Image();
+					img.onload = function () { photo = img; start(); };
+					img.onerror = start;
+					img.src = url[1];
+				}
+
+				toggle.addEventListener('click', function () { setPlaying(!playing); });
+				window.addEventListener('resize', resize);
+				// place the stars once the theme's opening animation has settled
+				window.addEventListener('load', function () { setTimeout(loadPhoto, 1200); });
+				// visitors who ask for reduced motion get still stars
+				w = h = 0;
+				setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+			})();
+		</script>
+		<script>
+			/* Hide the browser's link preview when the mouse is over the menu */
+			document.querySelectorAll('#header nav a').forEach(function (link) {
+				var target = link.getAttribute('href');
+				link.style.cursor = 'pointer';
+				link.addEventListener('mouseenter', function () { link.removeAttribute('href'); });
+				link.addEventListener('mouseleave', function () { link.setAttribute('href', target); });
+				link.addEventListener('click', function () {
+					if (!link.hasAttribute('href')) location.hash = target;
+				});
+			});
+		</script>
 	</body>
 </html>
