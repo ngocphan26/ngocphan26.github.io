@@ -158,24 +158,8 @@
 				margin: 16px 0;
 			}
 
-			/* ── 3D scene: sky, stars, then trees and mountains ── */
-			#bg:before { z-index: 4 !important; }
-			#sky, #land {
-				position: absolute;
-				top: -24px;
-				left: -24px;
-				width: calc(100% + 48px);
-				height: calc(100% + 48px);
-				opacity: 0;
-				transition: filter 0.325s ease;
-				will-change: transform;
-			}
-			#sky { z-index: 2; }
-			#land { z-index: 3; }
-			#sky.ready, #land.ready { opacity: 1; }
-			body.is-article-visible #sky,
-			body.is-article-visible #land { filter: blur(0.2rem); }
-			#stars {
+			/* ── Fireflies ── */
+			#fireflies {
 				position: fixed;
 				top: 0;
 				left: 0;
@@ -186,8 +170,8 @@
 				opacity: 0;
 				transition: opacity 1.5s ease;
 			}
-			#stars.ready { opacity: 1; }
-			body.is-article-visible #stars { opacity: 0; transition-duration: 0.4s; }
+			#fireflies.ready { opacity: 1; }
+			body.is-article-visible #fireflies { opacity: 0; transition-duration: 0.4s; }
 		</style>
 	</head>
 	<body class="is-preload">
@@ -651,8 +635,8 @@
 			<footer id="footer"></footer>
 		</div>
 
-		<div id="bg"><canvas id="sky" aria-hidden="true"></canvas><canvas id="land" aria-hidden="true"></canvas></div>
-		<canvas id="stars" aria-hidden="true"></canvas>
+		<div id="bg"></div>
+		<canvas id="fireflies" aria-hidden="true"></canvas>
 		<script src="assets/js/jquery.min.js"></script>
 		<script src="assets/js/browser.min.js"></script>
 		<script src="assets/js/breakpoints.min.js"></script>
@@ -676,292 +660,117 @@
 			}
 		</script>
 		<script>
-			/* 3D scene with stars, no libraries. The script finds the skyline in the
-			   background photo and moves the trees and mountains in front of the sky.
-			   It runs for 5 seconds on load, then only while the mouse is moving. */
+			/* Fireflies among the trees, no libraries. They fly for 5 seconds on load,
+			   then rest as still lights until the visitor moves the mouse or touches the screen. */
 			(function () {
-				var DEPTH = 1;            // 0 = flat, 2 = strongest movement
-				var AMOUNT = 1;           // 0.5 = half as many stars, 2 = double
-				var BRIGHTNESS = 0.9;     // 0 = invisible, 1 = brightest
-				var SHOOTING_EVERY = 15;  // seconds between shooting stars, 0 = none
+				var AMOUNT = 44;        // number of fireflies on desktop (phones get half)
+				var BRIGHTNESS = 1;     // 0 = invisible, 1 = brightest
+				var SPEED = 1;          // 0.5 = half speed
+				var ALWAYS_ON = false;  // true = never rest (WCAG then asks for a pause button)
 
-				var PAD = 24, TAU = Math.PI * 2;
-				var skyCanvas = document.getElementById('sky');
-				var landCanvas = document.getElementById('land');
-				var canvas = document.getElementById('stars');
-				var header = document.getElementById('header');
+				var canvas = document.getElementById('fireflies');
 				var ctx = canvas.getContext('2d');
 				var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-				var w = 0, h = 0, stars = [], skyline = null, mask = null, photo = null, photoScale = 1.125;
-				var clock = 0, last = 0, running = false, started = 0, lastMove = -1e9, energy = 1;
-				var meteor = null, nextMeteor = 2.2;
-				var tx = 0, ty = 0, mx = 0, my = 0;   // mouse target and smoothed position, -1 to 1
+				var TAU = Math.PI * 2, TOP = 0.7, BOTTOM = 0.95;   // where they fly, as a share of the height
+				var w = 0, h = 0, flies = [], areas = [];
+				var clock = 10, last = 0, energy = 1, running = false, started = 0, lastMove = -1e9;
 
 				function rand(a, b) { return a + Math.random() * (b - a); }
-				function limit(v, max) { return Math.max(-max, Math.min(max, v)); }
-				function makeCanvas(cw, ch) {
-					var c = document.createElement('canvas');
-					c.width = cw; c.height = ch;
-					return c;
-				}
 
-				// soft round glow, drawn once and reused
-				var glow = makeCanvas(64, 64);
+				// soft warm glow, drawn once and reused
+				var glow = document.createElement('canvas');
+				glow.width = glow.height = 64;
 				(function () {
 					var g = glow.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-					r.addColorStop(0, 'rgba(255,250,240,0.9)');
-					r.addColorStop(0.2, 'rgba(255,245,230,0.3)');
-					r.addColorStop(1, 'rgba(255,245,230,0)');
+					r.addColorStop(0, 'rgba(255,205,120,1)');
+					r.addColorStop(0.18, 'rgba(255,205,120,0.55)');
+					r.addColorStop(0.5, 'rgba(255,205,120,0.12)');
+					r.addColorStop(1, 'rgba(255,205,120,0)');
 					g.fillStyle = r;
 					g.fillRect(0, 0, 64, 64);
 				})();
 
-				// draw the photo the way the theme does: cover, centered, slightly enlarged
-				function drawPhoto(g, k) {
-					var s = Math.max(w / photo.width, h / photo.height) * photoScale * k;
-					g.drawImage(photo, (w / 2 + PAD) * k - photo.width * s / 2, (h / 2 + PAD) * k - photo.height * s / 2, photo.width * s, photo.height * s);
-				}
-
-				/* Split the photo into sky and land */
-				function buildLayers(dpr) {
-					skyline = mask = null;
-					skyCanvas.classList.remove('ready');
-					landCanvas.classList.remove('ready');
-					if (!photo) return;
-					var W = w + PAD * 2, H = h + PAD * 2;
-					var k = Math.min(1, 1500 / W), cols = Math.round(W * k), rows = Math.round(H * k);
-					var small = makeCanvas(cols, rows), g = small.getContext('2d', { willReadFrequently: true });
-					drawPhoto(g, k);
-					var img;
-					try { img = g.getImageData(0, 0, cols, rows); } catch (e) { return; }
-					var d = img.data, ends = new Int32Array(cols), total = 0, x, y, i, c;
-
-					// 1. go down each column until the sky turns dark
-					for (x = 0; x < cols; x++) {
-						var sky = 0, dark = 0, end = rows;
-						for (y = 0; y < rows; y++) {
-							i = (y * cols + x) * 4;
-							var lum = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
-							if (y === 0) sky = lum;
-							if (lum < sky * 0.76) {
-								if (++dark === 2) { end = y - 2; break; }
-							} else { dark = 0; sky += (lum - sky) * 0.03; }
-						}
-						ends[x] = end;
-						total += end;
-					}
-					var share = total / (cols * rows);
-					if (share < 0.1 || share > 0.97) return;   // no clear skyline: keep the photo flat
-
-					// 2. mask of the land
-					var m = makeCanvas(cols, rows), mg = m.getContext('2d');
-					mg.fillStyle = '#000';
-					for (x = 0; x < cols; x++) mg.fillRect(x, Math.max(0, ends[x]), 1, rows);
-
-					// 3. fill in the sky behind the land, so no gap shows when the land moves
-					var fill = g.createImageData(cols, rows), f = fill.data;
-					function isLand(px, py) {
-						for (var q = -7; q <= 7; q++) {
-							if (py >= ends[Math.max(0, Math.min(cols - 1, px + q))] - 7) return true;
-						}
-						return false;
-					}
-					// average of the sky pixels just beside a gap, to avoid streaks
-					function skyColor(px, py, dir) {
-						var sum = [0, 0, 0], count = 0;
-						for (var q = 0; q < 10; q++) {
-							var sx = px + q * dir;
-							if (sx < 0 || sx >= cols || (q && isLand(sx, py))) break;
-							var j = (py * cols + sx) * 4;
-							sum[0] += d[j]; sum[1] += d[j + 1]; sum[2] += d[j + 2];
-							count++;
-						}
-						return [sum[0] / count, sum[1] / count, sum[2] / count];
-					}
-					for (y = 0; y < rows; y++) {
-						var start = -1;
-						x = 0;
-						while (x < cols) {
-							if (!isLand(x, y)) { start = x; x++; continue; }
-							var from = x;
-							while (x < cols && isLand(x, y)) x++;
-							var L = start >= 0 ? skyColor(start, y, -1) : null;
-							var R = x < cols ? skyColor(x, y, 1) : null;
-							for (var n = from; n < x; n++) {
-								i = (y * cols + n) * 4;
-								var mix = (n - from + 1) / (x - from + 1);
-								var up = i - cols * 4, filled = y > 0 && f[up + 3];
-								for (c = 0; c < 3; c++) {
-									var v = L && R ? L[c] * (1 - mix) + R[c] * mix : L ? L[c] : R ? R[c] : filled ? f[up + c] : d[i + c];
-									f[i + c] = filled ? f[up + c] * 0.85 + v * 0.15 : v;   // smooth downward
-								}
-								f[i + 3] = 255;
-							}
-							start = -1;
-						}
-					}
-					var patch = makeCanvas(cols, rows);
-					patch.getContext('2d').putImageData(fill, 0, 0);
-
-					// 4. draw both layers at full sharpness
-					[skyCanvas, landCanvas].forEach(function (cv) { cv.width = W * dpr; cv.height = H * dpr; });
-					var s = skyCanvas.getContext('2d'), l = landCanvas.getContext('2d');
-					drawPhoto(s, dpr);
-					s.drawImage(patch, 0, 0, W * dpr, H * dpr);
-					drawPhoto(l, dpr);
-					l.globalCompositeOperation = 'destination-in';
-					l.drawImage(m, 0, 0, W * dpr, H * dpr);
-					l.globalCompositeOperation = 'source-over';
-
-					mask = m;
-					skyline = { ends: ends, k: k };
-					skyCanvas.classList.add('ready');
-					landCanvas.classList.add('ready');
-				}
-				function skyEnd(x) {
-					if (!skyline) return h * 0.38;   // photo not readable: use the top only
-					var i = Math.round((x + PAD) * skyline.k);
-					return skyline.ends[Math.max(0, Math.min(skyline.ends.length - 1, i))] / skyline.k - PAD;
-				}
-
-				function buildStars() {
-					var areas = [];
-					document.querySelectorAll('#header .logo, #header h1, #header p, #header nav').forEach(function (el) {
-						var r = el.getBoundingClientRect();
-						areas.push([r.left - 18, r.top - 14, r.right + 18, r.bottom + 14]);
-					});
-					stars = [];
-					for (var i = 0, n = Math.round(w * h / 4200 * AMOUNT); i < n; i++) {
-						var x = rand(0, w), y = Math.pow(Math.random(), 1.25) * h;
-						if (y > skyEnd(x)) continue;
-						if (areas.some(function (a) { return x > a[0] && x < a[2] && y > a[1] && y < a[3]; })) continue;
-						var bright = Math.random() < 0.13;
-						stars.push({
-							x: x, y: y, bright: bright,
-							size: bright ? rand(1.2, 1.7) : rand(0.5, 1.1),
-							level: (bright ? rand(0.8, 1) : rand(0.4, 0.8)) * (1 - 0.5 * y / h),
-							speed: TAU / rand(3, 7),
-							phase: rand(0, TAU)
+				function build() {
+					flies = [];
+					for (var i = 0, n = w < 737 ? AMOUNT / 2 : AMOUNT; i < n; i++) {
+						flies.push({
+							x: rand(0, 1), y: rand(TOP, BOTTOM),
+							rangeX: rand(15, 50), rangeY: rand(10, 28),
+							speed: rand(0.1, 0.25), blink: rand(0.5, 1.1),
+							phase: rand(0, TAU), size: rand(11, 20)
 						});
 					}
 				}
-
 				function resize() {
-					if (window.innerWidth === w && Math.abs(window.innerHeight - h) < 120 && stars.length) return; // phone address bar
-					var dpr = Math.min(window.devicePixelRatio || 1, 2);
+					var dpr = Math.min(window.devicePixelRatio || 1, 2), oldW = w;
 					w = window.innerWidth;
-					h = document.getElementById('bg').offsetHeight || window.innerHeight;
+					h = window.innerHeight;
 					canvas.width = w * dpr;
 					canvas.height = h * dpr;
 					ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-					meteor = null;
-					buildLayers(dpr);
-					buildStars();
+					if (!flies.length || (oldW < 737) !== (w < 737)) build();
+					areas = [];
+					document.querySelectorAll('#header .logo, #header .content, #header nav').forEach(function (el) {
+						var r = el.getBoundingClientRect();
+						if (r.width) areas.push(r);
+					});
 					draw();
 				}
-
-				function drawMeteor() {
-					var t = meteor.age / 1.1, travel = Math.min(w * 0.22, 320);
-					if (t >= 1) { meteor = null; return; }
-					var ease = 1 - (1 - t) * (1 - t);
-					var x = meteor.x + meteor.dir * travel * ease, y = meteor.y + travel * 0.42 * ease;
-					var tail = 110 * Math.sin(t * Math.PI), ex = x - meteor.dir * tail * 0.92, ey = y - tail * 0.39;
-					var line = ctx.createLinearGradient(x, y, ex, ey);
-					line.addColorStop(0, 'rgba(255,255,255,0.95)');
-					line.addColorStop(1, 'rgba(255,255,255,0)');
-					ctx.globalAlpha = Math.sin(t * Math.PI) * BRIGHTNESS;
-					ctx.strokeStyle = line;
-					ctx.lineWidth = 1.6;
-					ctx.lineCap = 'round';
-					ctx.beginPath();
-					ctx.moveTo(x, y);
-					ctx.lineTo(ex, ey);
-					ctx.stroke();
-					ctx.drawImage(glow, x - 7, y - 7, 14, 14);
+				// 0 on the text and menu, rising to 1 a short distance away
+				function clearance(x, y) {
+					var c = 1;
+					areas.forEach(function (r) {
+						var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+						c = Math.min(c, Math.max(0, Math.sqrt(dx * dx + dy * dy) - 8) / 30);
+					});
+					return c;
 				}
-
 				function draw() {
-					var skyX = limit(mx * 6 * DEPTH, PAD), skyY = limit(my * 4 * DEPTH, PAD);
-					var landX = limit(-mx * 16 * DEPTH, PAD), landY = limit(-my * 8 * DEPTH, PAD);
-					skyCanvas.style.transform = 'translate3d(' + skyX + 'px,' + skyY + 'px,0)';
-					landCanvas.style.transform = 'translate3d(' + landX + 'px,' + landY + 'px,0)';
-					header.style.translate = (-mx * 5 * DEPTH) + 'px ' + (-my * 3 * DEPTH) + 'px';
-
 					ctx.clearRect(0, 0, w, h);
-					ctx.fillStyle = '#fffaf0';
-					for (var i = 0; i < stars.length; i++) {
-						var s = stars[i], near = s.bright ? 0.4 : 1;
-						var x = s.x + skyX * near, y = s.y + skyY * near;
-						ctx.globalAlpha = s.level * (0.65 + 0.35 * Math.sin(clock * s.speed + s.phase)) * BRIGHTNESS;
-						if (s.bright) ctx.drawImage(glow, x - s.size * 5, y - s.size * 5, s.size * 10, s.size * 10);
-						ctx.beginPath();
-						ctx.arc(x, y, s.size, 0, TAU);
-						ctx.fill();
-					}
-					if (meteor) drawMeteor();
+					ctx.globalCompositeOperation = 'lighter';
+					flies.forEach(function (f) {
+						var x = f.x * w + Math.sin(clock * f.speed * 2 + f.phase) * f.rangeX + Math.sin(clock * f.speed * 3.1) * 12;
+						var y = f.y * h + Math.cos(clock * f.speed * 2.6 + f.phase) * f.rangeY;
+						var light = Math.max(0, Math.sin(clock * f.blink + f.phase * 3) * 0.75 + 0.25);
+						ctx.globalAlpha = Math.min(1, light * light * 1.1) * BRIGHTNESS * clearance(x, y);
+						ctx.drawImage(glow, x - f.size, y - f.size, f.size * 2, f.size * 2);
+					});
 					ctx.globalAlpha = 1;
-					if (mask) {   // hide anything that would sit on the trees or mountains
-						ctx.globalCompositeOperation = 'destination-out';
-						ctx.drawImage(mask, landX - PAD, landY - PAD, w + PAD * 2, h + PAD * 2);
-						ctx.globalCompositeOperation = 'source-over';
-					}
+					ctx.globalCompositeOperation = 'source-over';
 				}
 
 				function tick(now) {
 					var dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
 					last = now;
-					var active = now - started < 4000 || now - lastMove < 1200;
-					energy += ((active ? 1 : 0) - energy) * Math.min(1, dt * 4);
-					clock += dt * energy;
-					mx += (tx - mx) * Math.min(1, dt * 4);
-					my += (ty - my) * Math.min(1, dt * 4);
-					if (meteor) meteor.age += dt;
-					else if (active && SHOOTING_EVERY && now - started > nextMeteor * 1000) {
-						var left = Math.random() < 0.5;
-						meteor = { x: (left ? rand(0.04, 0.2) : rand(0.8, 0.96)) * w, y: rand(0.04, 0.14) * h, dir: left ? 1 : -1, age: 0 };
-						nextMeteor = (now - started) / 1000 + SHOOTING_EVERY;
-					}
+					var active = ALWAYS_ON || now - started < 3500 || now - lastMove < 2500;
+					energy += ((active ? 1 : 0) - energy) * Math.min(1, dt * 2.5);   // ease in and out
+					clock += dt * energy * SPEED;
 					draw();
-					running = active || meteor || energy > 0.01 || Math.abs(tx - mx) + Math.abs(ty - my) > 0.002;
-					if (document.body.classList.contains('is-article-visible')) running = false;
+					running = (active || energy > 0.02) && !document.body.classList.contains('is-article-visible');
 					if (running) requestAnimationFrame(tick);
 				}
 				function wake() {
-					if (running || reduced || !w || document.body.classList.contains('is-article-visible')) return;
+					if (running || reduced || !started || document.body.classList.contains('is-article-visible')) return;
 					running = true;
 					last = performance.now();
 					requestAnimationFrame(tick);
 				}
+				function moved() { lastMove = performance.now(); wake(); }
 
-				function start() {
-					resize();
-					canvas.classList.add('ready');
-					started = performance.now();
-					wake();
-				}
-				function loadPhoto() {
-					var style = getComputedStyle(document.getElementById('bg'), ':after');
-					var url = /url\(["']?([^"')]+)["']?\)/.exec(style.backgroundImage);
-					var scale = /matrix\(([\d.]+)/.exec(style.transform);
-					if (scale) photoScale = Math.max(1.08, parseFloat(scale[1]));
-					if (!url) { start(); return; }
-					var img = new Image();
-					img.onload = function () { photo = img; start(); };
-					img.onerror = start;
-					img.src = url[1];
-				}
-
-				window.addEventListener('pointermove', function (e) {
-					if (e.pointerType !== 'mouse' || !w) return;
-					tx = e.clientX / w * 2 - 1;
-					ty = e.clientY / h * 2 - 1;
-					lastMove = performance.now();
-					wake();
-				});
-				document.addEventListener('mouseleave', function () { tx = ty = 0; wake(); });
-				window.addEventListener('resize', function () { if (w) resize(); });
+				window.addEventListener('pointermove', moved);
+				window.addEventListener('pointerdown', moved);
+				// fly again when a section closes
+				new MutationObserver(moved).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+				window.addEventListener('resize', function () { if (started) resize(); });
 				// wait until the theme's opening animation has settled
-				window.addEventListener('load', function () { setTimeout(loadPhoto, 1200); });
+				window.addEventListener('load', function () {
+					setTimeout(function () {
+						started = performance.now();
+						resize();
+						canvas.classList.add('ready');
+						wake();
+					}, 1200);
+				});
 			})();
 		</script>
 		<script>
