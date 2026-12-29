@@ -157,36 +157,6 @@
 				border-radius: 8px;
 				margin: 16px 0;
 			}
-
-			/* ── Aurora background ── */
-			#aurora {
-				position: fixed;
-				inset: 0;
-				width: 100%;
-				height: 100%;
-				z-index: 2;
-				pointer-events: none;
-				opacity: 0;
-				transition: opacity 2.5s ease;
-			}
-			#aurora.ready { opacity: 1; }
-			body.is-article-visible #aurora.ready { opacity: 0.35; transition-duration: 0.6s; }
-			#aurora-toggle {
-				height: auto;
-				line-height: 1;
-				padding: 8px 14px;
-				border: none;
-				box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35);
-				border-radius: 20px;
-				background: transparent;
-				color: rgba(255,255,255,0.85) !important;
-				font-size: 0.7rem;
-				letter-spacing: 0.06rem;
-				text-transform: none;
-				cursor: pointer;
-			}
-			#aurora-toggle:hover { background: rgba(255,255,255,0.12); }
-			#aurora-toggle:focus-visible { outline: 2px solid #96d2ff; outline-offset: 3px; }
 		</style>
 	</head>
 	<body class="is-preload">
@@ -647,13 +617,10 @@
 
 			</div>
 
-			<footer id="footer">
-				<button type="button" id="aurora-toggle" hidden>Pause</button>
-			</footer>
+			<footer id="footer"></footer>
 		</div>
 
 		<div id="bg"></div>
-		<canvas id="aurora" aria-hidden="true"></canvas>
 		<script src="assets/js/jquery.min.js"></script>
 		<script src="assets/js/browser.min.js"></script>
 		<script src="assets/js/breakpoints.min.js"></script>
@@ -675,120 +642,6 @@
 					}
 				}
 			}
-		</script>
-		<script>
-			/* Aurora: slow curtains of light over the background photo. WebGL, no libraries.
-			   If a browser has no WebGL, the page simply shows the photo as before. */
-			(function () {
-				var BRIGHTNESS = 0.55; // 0 = off, 1 = strongest
-				var DARKEN = 0.45;     // how much the photo is dimmed so the light stands out
-				var SPEED = 1;         // 0.5 = half speed, 2 = double
-
-				var canvas = document.getElementById('aurora');
-				var toggle = document.getElementById('aurora-toggle');
-				var gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true });
-				if (!gl) return;
-
-				var vertex = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
-				var fragment = [
-					'precision highp float;',
-					'uniform vec2 size; uniform float time; uniform float bright; uniform float dark;',
-					'float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
-					'float noise(vec2 p) {',
-					'  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
-					'  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);',
-					'}',
-					// one curtain: a wavy lower edge with light fading upward from it
-					'float curtain(vec2 uv, float base, float seed, float t) {',
-					'  float x = uv.x * 1.3 + seed;',
-					'  float edge = base + (noise(vec2(x * 1.4 + t * 0.5, t * 0.6 + seed)) - 0.5) * 0.42;',
-					'  float d = uv.y - edge;',
-					'  float glow = smoothstep(-0.10, 0.05, d) * exp(-max(d, 0.0) * 3.4);',
-					'  float folds = 0.55 + 0.45 * noise(vec2(x * 5.0 + d * 1.2 - t * 0.8, t + seed));',
-					'  float patches = smoothstep(0.15, 0.75, noise(vec2(x * 0.9 - t * 0.4, seed + t * 0.5)));',
-					'  return glow * folds * (0.35 + 0.65 * patches);',
-					'}',
-					'void main() {',
-					'  vec2 uv = gl_FragCoord.xy / size;',
-					'  float h = uv.y;',
-					'  uv.x *= clamp(size.x / size.y, 0.8, 2.2);',
-					'  float t = time * 0.05;',
-					'  float up = size.y > size.x ? 0.14 : 0.04;',           // keeps the light above the name
-					'  float a = curtain(uv, 0.60 + up, 3.1, t);',
-					'  float b = curtain(uv, 0.50 + up, 17.7, t * 0.8);',
-					'  float c = curtain(uv, 0.70 + up, 41.3, t * 1.1);',
-					'  vec3 col = a * mix(vec3(0.10, 0.75, 0.80), vec3(0.25, 0.35, 0.95), smoothstep(0.5, 0.95, h))',
-					'           + b * mix(vec3(0.20, 0.45, 0.95), vec3(0.50, 0.25, 0.90), smoothstep(0.4, 0.9, h))',
-					'           + c * mix(vec3(0.45, 0.35, 0.95), vec3(0.70, 0.25, 0.75), smoothstep(0.6, 1.0, h));',
-					'  col = (1.0 - exp(-col * 1.3)) * bright;',
-					'  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;',        // hides color banding
-					'  gl_FragColor = vec4(max(col, 0.0), dark + (1.0 - dark) * max(col.r, max(col.g, col.b)) * 0.55);',
-					'}'
-				].join('\n');
-
-				function shader(type, source) {
-					var s = gl.createShader(type);
-					gl.shaderSource(s, source);
-					gl.compileShader(s);
-					return s;
-				}
-				var program = gl.createProgram();
-				gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
-				gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
-				gl.linkProgram(program);
-				if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
-				gl.useProgram(program);
-				gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-				gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-				var p = gl.getAttribLocation(program, 'p');
-				gl.enableVertexAttribArray(p);
-				gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-				var uSize = gl.getUniformLocation(program, 'size');
-				var uTime = gl.getUniformLocation(program, 'time');
-				var uDark = gl.getUniformLocation(program, 'dark');
-				var uBright = gl.getUniformLocation(program, 'bright');
-
-				var clock = 20, last = 0, frame = 0, playing = false;
-
-				function draw() {
-					gl.uniform2f(uSize, canvas.width, canvas.height);
-					gl.uniform1f(uTime, clock);
-					gl.uniform1f(uBright, BRIGHTNESS);
-					gl.uniform1f(uDark, DARKEN);
-					gl.drawArrays(gl.TRIANGLES, 0, 3);
-				}
-				function resize() {
-					// half resolution is enough for something this soft, and saves battery
-					canvas.width = Math.ceil(window.innerWidth / 2);
-					canvas.height = Math.ceil(window.innerHeight / 2);
-					gl.viewport(0, 0, canvas.width, canvas.height);
-					draw();
-				}
-				function tick(now) {
-					frame = requestAnimationFrame(tick);
-					if (now - last < 30) return;           // about 30 frames per second
-					var dt = Math.min((now - last) / 1000, 0.1);
-					last = now;
-					if (document.body.classList.contains('is-article-visible')) return;
-					clock += dt * SPEED;
-					draw();
-				}
-				function setPlaying(on) {
-					playing = on;
-					toggle.textContent = on ? 'Pause' : 'Play';
-					toggle.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' background animation');
-					cancelAnimationFrame(frame);
-					if (on) { last = performance.now(); frame = requestAnimationFrame(tick); }
-				}
-
-				toggle.hidden = false;
-				toggle.addEventListener('click', function () { setPlaying(!playing); });
-				window.addEventListener('resize', resize);
-				resize();
-				canvas.classList.add('ready');
-				// visitors who ask for reduced motion get a still aurora
-				setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-			})();
 		</script>
 	</body>
 </html>
