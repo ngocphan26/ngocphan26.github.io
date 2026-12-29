@@ -172,6 +172,76 @@
 			}
 			#fireflies.ready { opacity: 1; }
 			body.is-article-visible #fireflies { opacity: 0; transition-duration: 0.4s; }
+
+			/* ── Gold accent, matching the fireflies ── */
+			.project-badge {
+				background: rgba(255,205,120,0.12);
+				color: #ffcd78;
+				border-color: rgba(255,205,120,0.4);
+			}
+			#header nav ul li a:hover, #main article a:hover { color: #ffcd78 !important; }
+			.toggle-btn:hover, .more-projects summary:hover { color: #ffcd78; border-color: #ffcd78; }
+			#main article h2.major { border-bottom-color: #ffcd78; }
+
+			/* ── Featured results ── */
+			.result {
+				padding: 1.5rem;
+				margin-bottom: 1.25rem;
+				border: 1px solid rgba(255,255,255,0.14);
+				border-radius: 8px;
+				background: rgba(255,255,255,0.04);
+			}
+			.result .project-title { font-size: 1.1em; margin-bottom: 0.35rem; }
+			.result-numbers {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0 0.7rem;
+				margin: 0.5rem 0 0.8rem;
+				line-height: 1.25;
+			}
+			.result-before { font-size: 1.15rem; color: rgba(255,255,255,0.75); }
+			.result-after { font-size: 2.1rem; font-weight: 600; color: #ffcd78; }
+			.result-faster { font-size: 0.9rem; margin-left: auto; color: #fff; }
+			.result-bars { margin-bottom: 1rem; }
+			.result-bars span { display: block; height: 6px; border-radius: 3px; }
+			.bar-before { background: rgba(255,255,255,0.28); margin-bottom: 5px; }
+			.bar-after { background: #ffcd78; width: max(4px, var(--share)); }
+			#projects.active .bar-after { animation: shrink 1.4s cubic-bezier(0.6,0,0.2,1) 0.5s backwards; }
+			@keyframes shrink { from { width: 100%; } }
+			.result .project-desc { margin-bottom: 0.8rem; }
+
+			.more-projects summary {
+				display: block;
+				width: max-content;
+				margin: 2rem auto;
+				padding: 0.6rem 1.6rem;
+				border: 1px solid rgba(255,255,255,0.4);
+				border-radius: 24px;
+				font-size: 0.9rem;
+				cursor: pointer;
+				list-style: none;
+			}
+			.more-projects summary::-webkit-details-marker { display: none; }
+			.more-projects summary:focus-visible { outline: 2px solid #ffcd78; outline-offset: 3px; }
+			.more-projects .when-open, .more-projects[open] .when-closed { display: none; }
+			.more-projects[open] .when-open { display: inline; }
+			@media (prefers-reduced-motion: reduce) { #projects.active .bar-after { animation: none; } }
+
+			/* ── Line icons ── */
+			.line-icon {
+				width: 1.15em;
+				height: 1.15em;
+				vertical-align: -0.2em;
+				fill: none;
+				stroke: #ffcd78;
+				stroke-width: 1.75;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+			#contact .line-icon { margin-right: 0.5em; }
+			.exp-logo { background: rgba(255,205,120,0.1); }
+			.exp-logo .line-icon { width: 23px; height: 23px; }
 		</style>
 	</head>
 	<body class="is-preload">
@@ -222,7 +292,7 @@
 
 					<div class="exp-card">
 						<div class="exp-header">
-							<div class="exp-logo">📚</div>
+							<div class="exp-logo"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg></div>
 							<div class="exp-meta">
 								<p class="exp-company">Texas Christian University Library</p>
 								<p class="exp-role">Librarian I (Web Services)</p>
@@ -254,7 +324,7 @@
 
 					<div class="exp-card">
 						<div class="exp-header">
-							<div class="exp-logo">💼</div>
+							<div class="exp-logo"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg></div>
 							<div class="exp-meta">
 								<p class="exp-company">Paycom</p>
 								<p class="exp-role">Software Engineer &nbsp;·&nbsp; Full-time</p>
@@ -287,7 +357,7 @@
 
 					<div class="exp-card">
 						<div class="exp-header">
-							<div class="exp-logo">🎓</div>
+							<div class="exp-logo"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg></div>
 							<div class="exp-meta">
 								<p class="exp-company">Paycom</p>
 								<p class="exp-role">Software Engineer Intern</p>
@@ -309,7 +379,7 @@
 
 					<div class="exp-card">
 						<div class="exp-header">
-							<div class="exp-logo">🔬</div>
+							<div class="exp-logo"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></svg></div>
 							<div class="exp-meta">
 								<p class="exp-company">Memorial Hermann Health System</p>
 								<p class="exp-role">Medical Laboratory Technologist &nbsp;·&nbsp; Full-time</p>
@@ -318,7 +388,7 @@
 						</div>
 						<ul class="exp-bullets">
 							<li>Processed <strong>100+ samples per shift</strong> across chemistry, hematology, and blood bank — verifying diagnostic data accuracy (Cerner, Meditech) with <strong>zero critical errors</strong>.</li>
-							<li>🏅 <strong>Employee of the Quarter</strong> — Q3 2019, 2020 &nbsp;|&nbsp; 🏅 <strong>Employee of the Month</strong> — June 2020</li>
+							<li><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/></svg> <strong>Employee of the Quarter</strong> — Q3 2019, 2020 &nbsp;|&nbsp; <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/></svg> <strong>Employee of the Month</strong> — June 2020</li>
 						</ul>
 					</div>
 				</article>
@@ -327,9 +397,11 @@
 				<article id="projects">
 					<h2 class="major">Projects</h2>
 
-					<div class="project-card">
+					<div class="result">
 						<p class="project-title">Suppressed Fields Usability Items</p>
 						<span class="project-badge">★ Solo Ownership</span>
+						<p class="result-numbers"><span class="result-before">Over 1 hour →</span><span class="result-after">5 seconds</span><span class="result-faster">99% faster</span></p>
+						<div class="result-bars" aria-hidden="true"><span class="bar-before"></span><span class="bar-after" style="--share: 0.14%"></span></div>
 						<ul class="project-desc">
 							<li>Cut <strong>field-change investigation time by 99%</strong> — from over an hour of cross-team back-and-forth to about 5 seconds — using <strong>MySQL audit/trigger tables</strong> with full change history, search, sort, pagination, and export (.csv, .xlsx, PDF).</li>
 							<li>Closed a silent data-loss risk with unsaved-changes validation, fixed misordered fields into alphabetical order, and applied <strong>i18n</strong> for non-English-speaking clients — testing across <strong>15 related modules</strong>.</li>
@@ -344,9 +416,11 @@
 						</div>
 					</div>
 
-					<div class="project-card">
+					<div class="result">
 						<p class="project-title">Copy and Search in Suppressed Fields</p>
 						<span class="project-badge">★ Solo Ownership</span>
+						<p class="result-numbers"><span class="result-before">30 minutes →</span><span class="result-after">30 seconds</span><span class="result-faster">98% faster</span></p>
+						<div class="result-bars" aria-hidden="true"><span class="bar-before"></span><span class="bar-after" style="--share: 1.67%"></span></div>
 						<ul class="project-desc">
 							<li>Cut <strong>permission-profile setup by 98%</strong> — from 30 minutes of manual field-by-field selection (up to 1,000+ fields per profile) to about 30 seconds — by building a copy feature spanning the User and Permission Profile screens.</li>
 							<li>Built <strong>real-time per-bucket search bars</strong> and live field count indicators — resolved a legacy query bug returning incorrect results.</li>
@@ -361,6 +435,21 @@
 						</div>
 					</div>
 
+					<div class="result">
+						<p class="project-title">Legacy Architecture Modernization &amp; Performance Improvements</p>
+						<p class="result-numbers"><span class="result-before">5 minutes →</span><span class="result-after">30 seconds</span><span class="result-faster">90% faster</span></p>
+						<div class="result-bars" aria-hidden="true"><span class="bar-before"></span><span class="bar-after" style="--share: 10%"></span></div>
+						<ul class="project-desc">
+							<li>Used <strong>MySQL indexing</strong> to cut a reporting query from 5 minutes to 30 seconds (<strong>90% faster</strong>), and reduced a redundant module-call chain from 30 to 5 minutes (<strong>83% faster</strong>).</li>
+						</ul>
+						<div class="tech-pills">
+							<span class="pill">PHP</span>
+							<span class="pill">MySQL</span>
+						</div>
+					</div>
+
+					<details class="more-projects">
+						<summary><span class="when-closed">Show 8 more projects</span><span class="when-open">Show fewer projects</span></summary>
 					<div class="project-card">
 						<p class="project-title">ARW Field Limit Warning System</p>
 						<ul class="project-desc">
@@ -447,17 +536,6 @@
 					</div>
 
 					<div class="project-card">
-						<p class="project-title">Legacy Architecture Modernization &amp; Performance Improvements</p>
-						<ul class="project-desc">
-							<li>Used <strong>MySQL indexing</strong> to cut a reporting query from 5 minutes to 30 seconds (<strong>90% faster</strong>), and reduced a redundant module-call chain from 30 to 5 minutes (<strong>83% faster</strong>).</li>
-						</ul>
-						<div class="tech-pills">
-							<span class="pill">PHP</span>
-							<span class="pill">MySQL</span>
-						</div>
-					</div>
-
-					<div class="project-card">
 						<p class="project-title">Reporting Module Maintenance &amp; Bug Resolution</p>
 						<ul class="project-desc">
 							<li>Resolved <strong>150+ maintenance tickets</strong> — fix and improvement requests from Product, QA, and clients.</li>
@@ -469,6 +547,7 @@
 							<span class="pill">Splunk</span>
 						</div>
 					</div>
+					</details>
 				</article>
 
 				<!-- What Sets Me Apart -->
@@ -528,8 +607,8 @@
 						</div>
 					</div>
 
-					<h3 style="margin-top:2rem;">💼 LinkedIn Recommendations</h3>
-					<p><em>Selected recommendations from <a href="https://www.linkedin.com/in/ngocphan-np/details/recommendations/" target="_blank" style="font-weight:bold; text-decoration:underline;">LinkedIn 🔗</a></em></p>
+					<h3 style="margin-top:2rem;">LinkedIn Recommendations</h3>
+					<p><em>Selected recommendations from <a href="https://www.linkedin.com/in/ngocphan-np/details/recommendations/" target="_blank" style="font-weight:bold; text-decoration:underline;">LinkedIn</a></em></p>
 
 					<!-- Kasey Kim -->
 					<div class="rec-card">
@@ -608,9 +687,9 @@
 					<h2 class="major">Contact</h2>
 					<p>Feel free to reach out — I'd love to connect!</p>
 					<ul class="alt">
-						<li>📧 <a href="mailto:bichngoc0803@yahoo.com">bichngoc0803@yahoo.com</a></li>
-						<li>📞 <a href="tel:2817027590">(281) 702-7590</a></li>
-						<li>📍 Grapevine, Texas</li>
+						<li><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg> <a href="mailto:bichngoc0803@yahoo.com">bichngoc0803@yahoo.com</a></li>
+						<li><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg> <a href="tel:2817027590">(281) 702-7590</a></li>
+						<li><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg> Grapevine, Texas</li>
 					</ul>
 					<ul class="icons">
 						<li><a href="https://www.linkedin.com/in/ngocphan-np/" class="icon brands fa-linkedin"><span class="label">LinkedIn</span></a></li>
