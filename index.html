@@ -157,6 +157,43 @@
 				border-radius: 8px;
 				margin: 16px 0;
 			}
+
+			/* ── Career morph background ── */
+			#morph {
+				position: fixed;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				z-index: 2;
+				pointer-events: none;
+				transition: opacity 0.6s ease;
+			}
+			body.is-article-visible #morph { opacity: 0.12; }
+			.morph-caption {
+				display: inline-flex;
+				align-items: center;
+				gap: 12px;
+				font-size: 0.8rem;
+				letter-spacing: 0.06rem;
+				color: rgba(255,255,255,0.85);
+			}
+			#morph-label { transition: opacity 0.4s ease; }
+			#morph-toggle {
+				height: auto;
+				line-height: 1;
+				padding: 8px 14px;
+				border: none;
+				box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45);
+				border-radius: 20px;
+				background: transparent;
+				color: #fff;
+				font-size: 0.7rem;
+				letter-spacing: 0.06rem;
+				text-transform: none;
+				cursor: pointer;
+			}
+			#morph-toggle:hover { background: rgba(255,255,255,0.12); }
+			#morph-toggle:focus-visible { outline: 2px solid #96d2ff; outline-offset: 3px; }
 		</style>
 	</head>
 	<body class="is-preload">
@@ -617,10 +654,16 @@
 
 			</div>
 
-			<footer id="footer"></footer>
+			<footer id="footer">
+				<div class="morph-caption">
+					<span id="morph-label"></span>
+					<button type="button" id="morph-toggle">Pause</button>
+				</div>
+			</footer>
 		</div>
 
 		<div id="bg"></div>
+		<canvas id="morph" aria-hidden="true"></canvas>
 		<script src="assets/js/jquery.min.js"></script>
 		<script src="assets/js/browser.min.js"></script>
 		<script src="assets/js/breakpoints.min.js"></script>
@@ -642,6 +685,238 @@
 					}
 				}
 			}
+		</script>
+		<script>
+			/* Career morph: DNA helix (lab) -> </> (software) -> open book (library).
+			   Plain canvas, no libraries. Edit the settings below to taste. */
+			(function () {
+				var HOLD = 6;      // seconds each shape stays on screen
+				var MORPH = 2.4;   // seconds to change from one shape to the next
+				var LABELS = [
+					'Clinical laboratory, 2016 – 2021',
+					'Software engineering, 2022 – 2026',
+					'Library web services, 2026 – present'
+				];
+				var COLORS = ['#ffffff', '#96d2ff', '#ffb27a'];
+
+				var canvas = document.getElementById('morph');
+				var ctx = canvas.getContext('2d');
+				var label = document.getElementById('morph-label');
+				var toggle = document.getElementById('morph-toggle');
+				var TAU = Math.PI * 2;
+				var w, h, unit, portrait, points = [], quiet = [];
+				var mouse = { x: -9999, y: -9999 };
+				var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+				var playing = !reduced;
+				var clock = 0, last = 0, frame = 0, shown = -1;
+
+				function rand(a, b) { return a + Math.random() * (b - a); }
+
+				/* ---- Shapes: each returns a function giving [x, y, z] at time t ---- */
+				function helixPoint(side) {             // side: 1 and -1 are strands, 0 is a rung
+					var along = rand(-1, 1);
+					var rung = 0;
+					if (!side) {                      // rungs joining the two strands
+						along = (Math.round(along * 22) + 0.5) / 22.5;
+						rung = rand(-0.92, 0.92);
+					}
+					var jx = side ? rand(-0.012, 0.012) : 0, jr = side ? rand(-0.018, 0.018) : 0;
+					return function (t) {
+						var a = along * 7 + t * 0.7, r = (portrait ? 0.8 : 0.29) * (side || rung) + jr;
+						return portrait                 // stands upright on phones
+							? [Math.cos(a) * r, (along + jx) * h * 0.48 / unit, Math.sin(a) * r * 0.4]
+							: [along + jx, Math.cos(a) * r, Math.sin(a) * r];
+					};
+				}
+				function codePoint() {
+					var strokes = [
+						[-0.68, -0.32, -0.97, 0], [-0.97, 0, -0.68, 0.32],
+						[0.68, -0.32, 0.97, 0], [0.97, 0, 0.68, 0.32],
+						[0.13, -0.46, -0.13, 0.46]
+					];
+					var s = strokes[Math.floor(Math.random() * 5)], k = Math.random();
+					var x = s[0] + (s[2] - s[0]) * k + rand(-0.03, 0.03);
+					var y = s[1] + (s[3] - s[1]) * k + rand(-0.03, 0.03);
+					var z = rand(-0.06, 0.06);
+					return function (t) {
+						var a = Math.sin(t * 0.6) * 0.35;
+						return [x * Math.cos(a) + z * Math.sin(a), y * (portrait ? 1.7 : 1), z * Math.cos(a) - x * Math.sin(a)];
+					};
+				}
+				function bookPoint() {
+					var kind = Math.random(), side = Math.random() < 0.5 ? -1 : 1;
+					var u = Math.random(), v = rand(-0.4, 0.4), drop = 0, turning = false;
+					if (kind < 0.5) {                 // lines of text
+						v = -0.32 + Math.floor(Math.random() * 9) * 0.08;
+						u = rand(0.1, 0.9);
+					} else if (kind < 0.66) {         // top and bottom edges
+						v = Math.random() < 0.5 ? -0.4 : 0.4;
+						drop = v > 0 ? Math.random() * 0.07 : 0;
+					} else if (kind < 0.76) {         // outer edges
+						u = 1; drop = Math.random() * 0.07;
+					} else if (kind < 0.81) {         // spine
+						u = 0;
+					} else {                          // the page being turned
+						turning = true;
+						if (Math.random() < 0.35) u = 1;
+					}
+					return function (t) {
+						var x, lift;
+						if (turning) {
+							var p = (t % 4) / 4;
+							p = p * p * (3 - 2 * p);
+							var a = p * Math.PI, bend = Math.sin(a) * 0.35 * u;
+							x = Math.cos(a - bend) * u * 0.92;
+							lift = Math.sin(a - bend) * u * 0.42 + 0.02;
+						} else {
+							x = side * u * 0.95;
+							lift = Math.sin(Math.pow(u, 0.6) * Math.PI) * 0.1 - drop;
+						}
+						var sway = Math.sin(t * 0.5) * 0.12;
+						var y = v * 0.8 - lift * 0.75 + 0.08, z = -v * 0.6 - lift * 0.4;
+						return [x * Math.cos(sway) + z * Math.sin(sway), y * (portrait ? 1.5 : 1), z * Math.cos(sway) - x * Math.sin(sway)];
+					};
+				}
+
+				function build() {
+					var count = w < 737 ? 1100 : 2600;
+					points = [];
+					for (var i = 0; i < count; i++) {
+						var part = i % 10 < 4 ? 1 : i % 10 < 7 ? -1 : 0;
+						points.push({
+							shapes: [helixPoint(part), codePoint(), bookPoint()],
+							start: [rand(-1.6, 1.6), rand(-1, 1), rand(-1, 1)],
+							delay: Math.random() * 0.45,
+							swirl: rand(0, TAU),
+							size: rand(0.8, 1.9),
+							color: COLORS[part === 1 ? 0 : part === -1 ? 1 : 2],
+							ox: 0, oy: 0
+						});
+					}
+				}
+
+				function resize() {
+					var dpr = Math.min(window.devicePixelRatio || 1, 2);
+					var oldW = w;
+					w = window.innerWidth;
+					h = window.innerHeight;
+					canvas.width = w * dpr;
+					canvas.height = h * dpr;
+					ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+					portrait = h > w * 1.2;
+					unit = portrait ? w * 0.44 : Math.min(w * 0.44, h * 0.95);
+					if (!points.length || (oldW < 737) !== (w < 737)) build();
+					measure();
+				}
+
+				/* Particles dim behind the name, tagline and menu so the text stays readable */
+				function measure() {
+					quiet = [];
+					document.querySelectorAll('#header .logo, #header .content, #header nav, .morph-caption').forEach(function (el) {
+						var r = el.getBoundingClientRect();
+						if (r.width) quiet.push([r.left - 8, r.top - 8, r.right + 8, r.bottom + 8]);
+					});
+				}
+				function isQuiet(x, y) {
+					for (var i = 0; i < quiet.length; i++) {
+						var q = quiet[i];
+						if (x > q[0] && x < q[2] && y > q[1] && y < q[3]) return true;
+					}
+					return false;
+				}
+
+				function setLabel(i) {
+					if (i === shown) return;
+					var first = shown < 0;
+					shown = i;
+					if (first) { label.textContent = LABELS[i]; return; }
+					label.style.opacity = 0;
+					setTimeout(function () {
+						label.textContent = LABELS[i];
+						label.style.opacity = 1;
+					}, 400);
+				}
+
+				function draw() {
+					var cycle = HOLD + MORPH;
+					var step = Math.floor(clock / cycle);
+					var progress = Math.min((clock - step * cycle) / MORPH, 1);
+					var to = step % 3, from = (step + 2) % 3;
+					setLabel(to);
+					ctx.clearRect(0, 0, w, h);
+
+					for (var i = 0; i < points.length; i++) {
+						var p = points[i];
+						var e = Math.max(0, Math.min(1, (progress - p.delay) / 0.55));
+						e = e * e * (3 - 2 * e);
+						var b = p.shapes[to](clock);
+						var a = e === 1 ? b : step === 0 ? p.start : p.shapes[from](clock);
+						var burst = Math.sin(e * Math.PI) * 0.22;
+						var x = a[0] + (b[0] - a[0]) * e + Math.cos(p.swirl + e * 4) * burst;
+						var y = a[1] + (b[1] - a[1]) * e + Math.sin(p.swirl + e * 4) * burst;
+						var z = a[2] + (b[2] - a[2]) * e;
+
+						var depth = 2.6 / (2.6 + z);
+						var sx = w / 2 + x * unit * depth;
+						var sy = h / 2 + y * unit * depth;
+
+						// push away from the pointer, then spring back
+						var dx = sx + p.ox - mouse.x, dy = sy + p.oy - mouse.y;
+						var d = Math.sqrt(dx * dx + dy * dy) || 1;
+						if (playing && d < 120) {
+							var push = (1 - d / 120) * 9;
+							p.ox += dx / d * push;
+							p.oy += dy / d * push;
+						}
+						p.ox *= 0.92;
+						p.oy *= 0.92;
+						sx += p.ox;
+						sy += p.oy;
+
+						var alpha = Math.max(0.25, Math.min(1, 0.85 - z * 1.1));
+						if (isQuiet(sx, sy)) alpha *= 0.22;
+						ctx.globalAlpha = alpha;
+						ctx.fillStyle = p.color;
+						ctx.beginPath();
+						ctx.arc(sx, sy, p.size * depth, 0, TAU);
+						ctx.fill();
+					}
+					ctx.globalAlpha = 1;
+				}
+
+				function tick(now) {
+					frame = requestAnimationFrame(tick);
+					var dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
+					last = now;
+					// save battery while a section is open
+					if (document.body.classList.contains('is-article-visible')) return;
+					clock += dt;
+					draw();
+				}
+				function setPlaying(on) {
+					playing = on;
+					toggle.textContent = on ? 'Pause' : 'Play';
+					toggle.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' background animation');
+					cancelAnimationFrame(frame);
+					if (on) { last = performance.now(); frame = requestAnimationFrame(tick); }
+				}
+
+				toggle.addEventListener('click', function () { setPlaying(!playing); });
+				window.addEventListener('resize', function () { resize(); if (!playing) draw(); });
+				window.addEventListener('pointermove', function (e) {
+					if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; }
+				});
+				document.addEventListener('mouseleave', function () { mouse.x = mouse.y = -9999; });
+				window.addEventListener('load', function () {
+					measure();
+					if (!playing) draw();
+				});
+				setInterval(function () { measure(); if (!playing) draw(); }, 1000);
+
+				resize();
+				if (reduced) { clock = MORPH; draw(); }   // finished shape, no movement
+				setPlaying(playing);
+			})();
 		</script>
 	</body>
 </html>
