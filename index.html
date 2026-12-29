@@ -643,5 +643,17 @@
 				}
 			}
 		</script>
+		<script>
+	/* Hide the browser's link preview when the mouse is over the menu */
+	document.querySelectorAll('#header nav a').forEach(function (link) {
+		var target = link.getAttribute('href');
+		link.style.cursor = 'pointer';
+		link.addEventListener('mouseenter', function () { link.removeAttribute('href'); });
+		link.addEventListener('mouseleave', function () { link.setAttribute('href', target); });
+		link.addEventListener('click', function () {
+			if (!link.hasAttribute('href')) location.hash = target;
+		});
+	});
+</script>
 	</body>
 </html>
