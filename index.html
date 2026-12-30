@@ -851,12 +851,48 @@
 				});
 			});
 		</script>
-		<div style="max-width:420px; margin:24px auto; text-align:center;">
-		  <p>Aligned &amp; Abundant</p>
-		  <audio controls loop preload="metadata" style="width:100%;">
-		    <source src="aligned-abundant.mp3" type="audio/mpeg">
-		    Your browser does not support audio.
-		  </audio>
-		</div>
+		<!--Embedded music -->
+		<audio id="song" loop preload="auto" src="aligned-abundant.mp3"></audio>
+
+		<button id="musicBtn" type="button" aria-label="Play music">▶ Play music</button>
+		
+		<style>
+		  #musicBtn {
+		    position: fixed; right: 20px; bottom: 20px; z-index: 9999;
+		    padding: 12px 18px; border: none; border-radius: 999px;
+		    background: #2fa39a; color: #fff; font-size: 15px; cursor: pointer;
+		    box-shadow: 0 4px 14px rgba(0,0,0,.25);
+		  }
+		</style>
+		
+		<script>
+		  const song = document.getElementById("song");
+		  const btn = document.getElementById("musicBtn");
+		  const starts = ["click", "touchend", "keydown"];
+		  song.volume = 0.4;
+		
+		  function showState() {
+		    const text = song.paused ? "Play music" : "Pause music";
+		    btn.textContent = (song.paused ? "▶ " : "❚❚ ") + text;
+		    btn.setAttribute("aria-label", text);
+		  }
+		  function stopWaiting() {
+		    starts.forEach(n => document.removeEventListener(n, firstTouch));
+		  }
+		  function firstTouch(e) {
+		    if (btn.contains(e.target)) return;
+		    song.play().catch(() => {});
+		  }
+		
+		  song.addEventListener("play", () => { stopWaiting(); showState(); });
+		  song.addEventListener("pause", showState);
+		  btn.addEventListener("click", () => {
+		    stopWaiting();
+		    song.paused ? song.play() : song.pause();
+		  });
+		
+		  starts.forEach(n => document.addEventListener(n, firstTouch));
+		  song.play().catch(() => {});
+		</script>
 	</body>
 </html>
