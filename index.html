@@ -852,7 +852,7 @@
 			});
 		</script>
 		<!--Embedded music -->
-		<audio id="song" loop preload="auto" src="aligned-abundant.mp3"></audio>
+		<!-- <audio id="song" loop preload="auto" src="aligned-abundant.mp3"></audio>
 
 		<button id="musicBtn" type="button" aria-label="Play music">▶ Play music</button>
 		
@@ -867,9 +867,9 @@
 		  }
 		  #musicBtn:hover { background: rgba(70, 75, 80, .95); }
 		  #musicBtn:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
-		</style>
+		</style> -->
 		
-		<script>
+		<!-- <script>
 		  const song = document.getElementById("song");
 		  const btn = document.getElementById("musicBtn");
 		  const starts = ["click", "touchend", "keydown"];
@@ -897,6 +897,71 @@
 		
 		  starts.forEach(n => document.addEventListener(n, firstTouch));
 		  song.play().catch(() => {});
-		</script>
+		</script> -->
+	<audio id="song" preload="auto"></audio>
+	
+	<div id="musicBar">
+	  <button id="musicBtn" type="button">▶ Play music</button>
+	  <button id="nextBtn" type="button" aria-label="Next song">Next</button>
+	</div>
+	
+	<style>
+	  #musicBar { position: fixed; right: 20px; bottom: 20px; z-index: 9999; display: flex; gap: 8px; }
+	  #musicBar button {
+		display: inline-flex; align-items: center; justify-content: center;
+		height: 44px; padding: 0 18px; line-height: 1;
+		border: 1px solid #fff; border-radius: 999px; box-shadow: none;
+		background: rgba(27, 31, 34, .85); color: #fff;
+		font-size: 12px; letter-spacing: 2px; cursor: pointer;
+	  }
+	  #musicBar button:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+	  @media (hover: hover) {
+		#musicBar button:hover { background: rgba(70, 75, 80, .95); }
+	  }
+	</style>
+
+	<script>
+	  // Your songs, in the order they play
+	  const songs = ["aligned-abundant.mp3", "Sunlit Vibes.mp3"];
+	
+	  const song = document.getElementById("song");
+	  const bar = document.getElementById("musicBar");
+	  const btn = document.getElementById("musicBtn");
+	  const nextBtn = document.getElementById("nextBtn");
+	  const starts = ["click", "touchend", "keydown"];
+	  let current = 0;
+	  song.src = songs[current];
+	  song.volume = 0.4;
+	
+	  function play() { song.play().catch(() => {}); }
+	  function showState() {
+	    btn.textContent = song.paused ? "▶ Play music" : "❚❚ Pause music";
+	  }
+	  function nextSong() {
+	    current = (current + 1) % songs.length;
+	    song.src = songs[current];
+	    play();
+	  }
+	  function stopWaiting() {
+	    starts.forEach(n => document.removeEventListener(n, firstTouch));
+	  }
+	  function firstTouch(e) {
+	    if (!bar.contains(e.target)) play();
+	  }
+	
+	  song.addEventListener("play", () => { stopWaiting(); showState(); });
+	  song.addEventListener("pause", showState);
+	  song.addEventListener("ended", nextSong);
+	
+	  bar.addEventListener("click", e => e.stopPropagation());
+	  btn.addEventListener("click", () => {
+	    stopWaiting();
+	    song.paused ? play() : song.pause();
+	  });
+	  nextBtn.addEventListener("click", () => { stopWaiting(); nextSong(); });
+	
+	  starts.forEach(n => document.addEventListener(n, firstTouch));
+	  play();
+	</script>
 	</body>
 </html>
