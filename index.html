@@ -856,7 +856,6 @@
 	
 	<div id="musicBar">
 	  <button id="musicBtn" type="button">▶ Play music</button>
-	  <button id="nextBtn" type="button" aria-label="Next song">Next</button>
 	</div>
 	
 	<style>
@@ -876,27 +875,23 @@
 
 	<script>
 	  // Your songs, in the order they play
-	  const songs = [
-	    { file: "aligned-abundant.mp3", title: "Aligned & Abundant" },
-	    { file: "Sunlit Vibes.mp3", title: "Sunlit Vibes" }
-	  ];
+	  const songs = ["aligned-abundant.mp3", "Sunlit Vibes.mp3"];
 	
 	  const song = document.getElementById("song");
 	  const bar = document.getElementById("musicBar");
 	  const btn = document.getElementById("musicBtn");
-	  const nextBtn = document.getElementById("nextBtn");
 	  const starts = ["click", "touchend", "keydown"];
 	  let current = 0;
-	  song.src = songs[current].file;
+	  song.src = songs[current];
 	  song.volume = 0.4;
 	
 	  function play() { song.play().catch(() => {}); }
 	  function showState() {
-	    btn.textContent = (song.paused ? "▶ Play: " : "❚❚ Pause: ") + songs[current].title;
+	    btn.textContent = song.paused ? "▶ Play music" : "❚❚ Pause music";
 	  }
 	  function nextSong() {
 	    current = (current + 1) % songs.length;
-	    song.src = songs[current].file;
+	    song.src = songs[current];
 	    play();
 	  }
 	  function stopWaiting() {
@@ -915,7 +910,6 @@
 	    stopWaiting();
 	    song.paused ? play() : song.pause();
 	  });
-	  nextBtn.addEventListener("click", () => { stopWaiting(); nextSong(); });
 	
 	  starts.forEach(n => document.addEventListener(n, firstTouch));
 	  showState();
